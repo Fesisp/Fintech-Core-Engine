@@ -1,90 +1,93 @@
-# Sistema Bancário - Demonstração de POO
+# Financial Transactions System with OOP 💸
 
-Este projeto implementa um sistema bancário básico para demonstrar conceitos fundamentais de Programação Orientada a Objetos (POO) em Java.
+[![Java](https://img.shields.io/badge/Java-17%2B-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/)
+[![Maven](https://img.shields.io/badge/Maven-Build-C71A36?logo=apache-maven&logoColor=white)](https://maven.apache.org/)
+[![Status](https://img.shields.io/badge/Status-Completed-success)]()
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## Funcionalidades
+> A robust financial management system built to demonstrate advanced **Object-Oriented Programming (OOP)** concepts, including Inheritance, Polymorphism, and Encapsulation, structured with the **Repository Pattern**.
 
-- Cadastro de clientes
-- Criação de diferentes tipos de contas (Corrente, Poupança e Investimento)
-- Operações bancárias:
-  - Depósito
-  - Saque
-  - Transferência via PIX
-  - Consulta de saldo
-  - Extrato de transações
-  - Investimentos
+## 📋 Project Overview
 
-## Conceitos de POO Demonstrados
+This project simulates a real-world banking backend. Unlike simple linear scripts, it uses a modular architecture where distinct "Account Types" (Current, Savings, Investment) inherit behaviors from a base class but implement specific rules (Polymorphism). It creates a scalable foundation for handling clients, transactions, and persistence layers in memory.
 
-1. **Herança**
-   - Classe abstrata `Conta` como base
-   - Classes concretas `ContaCorrente`, `ContaPoupanca` e `ContaInvestimento`
+## ✨ Key Features
 
-2. **Encapsulamento**
-   - Uso de modificadores de acesso
-   - Getters e Setters via Lombok
-   - Proteção de dados internos das classes
+* **🏦 Polymorphic Account Types:**
+    * `ContaCorrente`: Standard transactional account.
+    * `ContaPoupanca`: Savings account with yield logic.
+    * `ContaInvestimento`: Specialized account for asset tracking.
+* **🔄 Transaction Management:** Complete history tracking (Deposit, Withdrawal, Transfers) using the `Transacao` model.
+* **📦 Repository Pattern:** Decoupled data access logic (`ContaRepository`, `ClienteRepository`) simulating a database layer.
+* **🛡️ Encapsulation:** Strict access control to protect sensitive data like balances and passwords.
 
-3. **Polimorfismo**
-   - Sobrescrita de métodos (ex: `sacar()` em `ContaCorrente`)
-   - Tratamento polimórfico de diferentes tipos de conta
+## 🛠️ Tech Stack
 
-4. **Abstração**
-   - Modelagem de entidades do mundo real
-   - Interface simplificada para operações complexas
+* **Language:** Java (JDK 17+)
+* **Build Tool:** Apache Maven
+* **Architecture:** MVC (Model-View-Controller) inspired layers.
 
-5. **Composição**
-   - Relacionamento entre `Conta` e `Cliente`
-   - Lista de `Transacao` em `Conta`
+## 📂 Project Structure
 
-## Estrutura do Projeto
+The codebase follows the standard Maven directory layout:
 
-```
+```text
 src/main/java/com/banco/
-├── model/
-│   ├── Cliente.java
-│   ├── Conta.java
-│   ├── ContaCorrente.java
-│   ├── ContaPoupanca.java
-│   ├── ContaInvestimento.java
-│   ├── Transacao.java
-│   ├── TipoTransacao.java
-│   └── TipoInvestimento.java
-├── repository/
-│   ├── ClienteRepository.java
-│   └── ContaRepository.java
-├── ui/
-│   └── Menu.java
-└── Main.java
+├── Main.java              # Entry point
+├── model/                 # Domain Entities (Cliente, Conta, Transacao)
+├── repository/            # Data Access Layer (Lists/Collections)
+└── ui/                    # User Interface (Console Menus)
 ```
+🚀 How to Run (Como Executar)
+You can run this project using Maven or direct Java compilation.
 
-## Tecnologias Utilizadas
+Option 1: Using Maven (Recommended)
+Bash
+# Compile and package
+mvn clean package
 
-- Java 17* (Modificado)
-- Java 24
-- Maven
-- Lombok* (Removido)
-- JUnit 5 (para testes)
+# Run the jar (check the target folder name)
+java -jar target/java-financial-system-oop-1.0-SNAPSHOT.jar
+Option 2: Using Java Compiler
+Bash
+# Navigate to source
+cd src/main/java
 
-## Pré-requisitos
+# Compile
+javac com/banco/Main.java
 
-- Java 24 ou superior
-- Maven 3.6 ou superior
+# Run
+java com.banco.Main
+👨‍💻 Author
+Felipe da SIlva Spinola
 
-## Como Executar
+This project focuses on clean architecture and Java type safety.
 
-1. Clone o repositório
-2. Na pasta do projeto, execute:
-   ```bash
-   mvn clean install
-   mvn exec:java -Dexec.mainClass="com.banco.Main"
-   ```
 
-## Boas Práticas Implementadas
+---
 
-- Uso de Lombok para redução de boilerplate* (Removido)
-- Enums para tipos constantes
-- Records para objetos imutáveis (quando aplicável)
-- Tratamento de exceções
-- Código organizado em pacotes
-- Comentários e documentação
+### Passo 3: O Arquivo `.gitignore` (Essencial para Java)
+
+Como vi que você tem uma pasta `target/` no repositório (que são arquivos compilados e "lixo" temporário que não deveriam estar lá), você precisa criar um arquivo `.gitignore` para limpar isso.
+
+1.  Crie um arquivo chamado `.gitignore` na raiz.
+2.  Cole este conteúdo:
+
+```text
+# Maven compiled files
+target/
+*.jar
+*.war
+*.ear
+
+# IDE settings
+.idea/
+.vscode/
+*.iml
+*.classpath
+*.project
+*.settings/
+
+# OS files
+.DS_Store
+Thumbs.db
