@@ -1,352 +1,399 @@
 package com.banco.ui;
 
 import com.banco.model.*;
-import com.banco.repository.ClienteRepository;
-import com.banco.repository.ContaRepository;
+import com.banco.repository.InMemoryClienteRepository;
+import com.banco.repository.InMemoryContaRepository;
+import com.banco.service.ClienteService;
+import com.banco.service.ContaService;
+import com.banco.service.ExtratoService;
+import com.banco.service.InvestimentoService;
+
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Scanner;
 
 public class Menu {
-    private final Scanner scanner = new Scanner(System.in);
-    private final ClienteRepository clienteRepository = new ClienteRepository();
-    private final ContaRepository contaRepository = new ContaRepository();
+    private final Scanner scanner;
+    private final ClienteService clienteService;
+    private final ContaService contaService;
+    private final InvestimentoService investimentoService;
+    private final ExtratoService extratoService;
 
-    private void limparTela() {
-        System.out.print("\033[H\033[2J");
-        System.out.flush();
-    }
+    // ANSI Colors
+    private static final String RESET = "\u001B[0m";
+    private static final String BOLD = "\u001B[1m";
+    private static final String CYAN = "\u001B[36m";
+    private static final String GREEN = "\u001B[32m";
+    private static final String YELLOW = "\u001B[33m";
+    private static final String RED = "\u001B[31m";
+    private static final String BLUE = "\u001B[34m";
 
-    private void pausar() {
-        System.out.println("\nPressione ENTER para continuar...");
-        scanner.nextLine();
+    public Menu() {
+        var clienteRepo = new InMemoryClienteRepository();
+        var contaRepo = new InMemoryContaRepository();
+
+        this.scanner = new Scanner(System.in);
+        this.clienteService = new ClienteService(clienteRepo);
+        this.contaService = new ContaService(contaRepo, clienteRepo);
+        this.investimentoService = new InvestimentoService(contaRepo);
+        this.extratoService = new ExtratoService();
     }
 
     public void iniciar() {
+        carregarDadosDemonstracao();
+
         while (true) {
-            limparTela();
+            exibirHeader();
             exibirMenuPrincipal();
-            String input = scanner.nextLine().trim();
-            int opcao;
-            try {
-                opcao = Integer.parseInt(input);
-            } catch (NumberFormatException e) {
-                System.out.println("\nOpção inválida! Por favor, digite um número.");
-                pausar();
-                continue;
-            }
+            int opcao = lerOpcaoInt();
 
             try {
                 switch (opcao) {
-                    case 1 -> cadastrarCliente();
-                    case 2 -> criarConta();
+                    case 1 -> gerenciarClientes();
+                    case 2 -> gerenciarContas();
                     case 3 -> realizarDeposito();
                     case 4 -> realizarSaque();
                     case 5 -> realizarPix();
-                    case 6 -> consultarSaldo();
+                    case 6 -> gerenciarInvestimentos();
                     case 7 -> consultarExtrato();
-                    case 8 -> realizarInvestimento();
+                    case 8 -> simularRendimentoMensal();
                     case 0 -> {
-                        System.out.println("\nEncerrando o sistema...");
+                        System.out.println(GREEN + "\n✔ Obrigado por utilizar o Sistema Financeiro Java OOP! Até logo." + RESET);
                         return;
                     }
                     default -> {
-                        System.out.println("\nOpção inválida!");
+                        exibirErro("Opção inválida! Selecione um número do menu.");
                         pausar();
                     }
                 }
             } catch (Exception e) {
-                System.out.println("\nErro: " + e.getMessage());
+                exibirErro("Erro na operação: " + e.getMessage());
                 pausar();
             }
         }
+    }
+
+    private void exibirHeader() {
+        System.out.println(CYAN + BOLD + """
+        ╔══════════════════════════════════════════════════════════════════╗
+        ║           SISTEMA BANCÁRIO & FINANCEIRO ENTERPRISE OOP           ║
+        ║                  Desenvolvido em Java 24 / Maven                 ║
+        ╚══════════════════════════════════════════════════════════════════╝
+        """ + RESET);
     }
 
     private void exibirMenuPrincipal() {
-        System.out.println("╔════════════════════════════╗");
-        System.out.println("║      SISTEMA BANCÁRIO      ║");
-        System.out.println("╠════════════════════════════╣");
-        System.out.println("║  1. Cadastrar Cliente      ║");
-        System.out.println("║  2. Criar Conta           ║");
-        System.out.println("║  3. Realizar Depósito     ║");
-        System.out.println("║  4. Realizar Saque        ║");
-        System.out.println("║  5. Realizar PIX          ║");
-        System.out.println("║  6. Consultar Saldo       ║");
-        System.out.println("║  7. Consultar Extrato     ║");
-        System.out.println("║  8. Realizar Investimento ║");
-        System.out.println("║  0. Sair                  ║");
-        System.out.println("╚════════════════════════════╝");
-        System.out.print("\nEscolha uma opção: ");
+        System.out.println(BOLD + "MENU PRINCIPAL:" + RESET);
+        System.out.println(CYAN + " 1." + RESET + " Gestão de Clientes (Cadastrar / Listar)");
+        System.out.println(CYAN + " 2." + RESET + " Gestão de Contas (Criar CC/CP/CI / Cadastrar Chave PIX)");
+        System.out.println(CYAN + " 3." + RESET + " Realizar Depósito");
+        System.out.println(CYAN + " 4." + RESET + " Realizar Saque");
+        System.out.println(CYAN + " 5." + RESET + " Transferência PIX (por N° Conta ou Chave PIX)");
+        System.out.println(CYAN + " 6." + RESET + " Módulo de Investimentos (Aplicar / Resgatar / Carteira)");
+        System.out.println(CYAN + " 7." + RESET + " Consultar Extrato Detalhado & Resumo");
+        System.out.println(CYAN + " 8." + RESET + " Simular Rendimentos Mensais Globais");
+        System.out.println(RED  + " 0." + RESET + " Sair do Sistema");
+        System.out.print(YELLOW + "\nDigite a opção desejada: " + RESET);
     }
 
-    private void cadastrarCliente() {
-        System.out.println("\n=== CADASTRO DE CLIENTE ===");
-        System.out.print("CPF: ");
-        String cpf = scanner.nextLine();
-        System.out.print("Nome: ");
-        String nome = scanner.nextLine();
-        System.out.print("Email: ");
-        String email = scanner.nextLine();
-        System.out.print("Telefone: ");
-        String telefone = scanner.nextLine();
+    private void gerenciarClientes() {
+        System.out.println(BOLD + "\n--- GESTÃO DE CLIENTES ---" + RESET);
+        System.out.println("1. Cadastrar Novo Cliente");
+        System.out.println("2. Listar Todos os Clientes");
+        System.out.println("3. Buscar Cliente por CPF");
+        System.out.print("Escolha uma opção: ");
+        int op = lerOpcaoInt();
 
-        try {
-            Cliente cliente = new Cliente(cpf, nome, email, telefone);
-            clienteRepository.salvar(cliente);
-            System.out.println("Cliente cadastrado com sucesso!");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erro ao cadastrar cliente: " + e.getMessage());
+        switch (op) {
+            case 1 -> {
+                System.out.print("CPF (ex: 111.444.777-05): ");
+                String cpf = scanner.nextLine();
+                System.out.print("Nome Completo: ");
+                String nome = scanner.nextLine();
+                System.out.print("E-mail: ");
+                String email = scanner.nextLine();
+                System.out.print("Telefone: ");
+                String tel = scanner.nextLine();
+
+                Cliente c = clienteService.cadastrarCliente(cpf, nome, email, tel);
+                exibirSucesso("Cliente " + c.getNome() + " registrado com sucesso com CPF " + c.getCpf());
+            }
+            case 2 -> {
+                List<Cliente> clientes = clienteService.listarTodos();
+                if (clientes.isEmpty()) {
+                    System.out.println("Nenhum cliente cadastrado.");
+                } else {
+                    System.out.println("\nLISTA DE CLIENTES:");
+                    clientes.forEach(c -> System.out.println(" • " + c));
+                }
+            }
+            case 3 -> {
+                System.out.print("Digite o CPF do cliente: ");
+                String cpf = scanner.nextLine();
+                Cliente c = clienteService.buscarPorCpf(cpf);
+                System.out.println("\nCliente Encontrado:\n " + c);
+            }
+            default -> System.out.println("Opção inválida.");
         }
+        pausar();
     }
 
-    private void criarConta() {
-        System.out.println("\n=== CRIAÇÃO DE CONTA ===");
-        System.out.print("CPF do titular: ");
-        String cpf = scanner.nextLine();
+    private void gerenciarContas() {
+        System.out.println(BOLD + "\n--- GESTÃO DE CONTAS & PIX ---" + RESET);
+        System.out.println("1. Criar Conta Corrente");
+        System.out.println("2. Criar Conta Poupança");
+        System.out.println("3. Criar Conta Investimento");
+        System.out.println("4. Cadastrar Chave PIX em Conta");
+        System.out.println("5. Listar Contas por Cliente (CPF)");
+        System.out.println("6. Listar Todas as Contas do Banco");
+        System.out.print("Escolha uma opção: ");
+        int op = lerOpcaoInt();
 
-        Cliente cliente = clienteRepository.buscarPorCpf(cpf)
-                .orElseThrow(() -> new IllegalArgumentException("Cliente não encontrado"));
-
-        System.out.println("\nTipo de conta:");
-        System.out.println("1. Conta Corrente");
-        System.out.println("2. Conta Poupança");
-        System.out.println("3. Conta Investimento");
-        System.out.print("Escolha o tipo de conta: ");
-        int tipoConta = scanner.nextInt();
-        scanner.nextLine(); // Limpar o buffer
-
-        System.out.print("Número da conta: ");
-        String numero = scanner.nextLine();
-
-        try {
-            Conta conta = switch (tipoConta) {
-                case 1 -> {
-                    System.out.print("Limite do cheque especial: ");
-                    BigDecimal limite = scanner.nextBigDecimal();
-                    yield new ContaCorrente(numero, cliente, limite);
+        switch (op) {
+            case 1 -> {
+                System.out.print("CPF do Titular: ");
+                String cpf = scanner.nextLine();
+                System.out.print("Número da Conta (ex: 1001-9): ");
+                String num = scanner.nextLine();
+                System.out.print("Limite do Cheque Especial (R$): ");
+                BigDecimal limite = lerBigDecimal();
+                ContaCorrente cc = contaService.criarContaCorrente(cpf, num, limite);
+                exibirSucesso("Conta Corrente N° " + cc.getNumero() + " criada com sucesso!");
+            }
+            case 2 -> {
+                System.out.print("CPF do Titular: ");
+                String cpf = scanner.nextLine();
+                System.out.print("Número da Conta (ex: 2001-9): ");
+                String num = scanner.nextLine();
+                ContaPoupanca cp = contaService.criarContaPoupanca(cpf, num);
+                exibirSucesso("Conta Poupança N° " + cp.getNumero() + " criada com sucesso!");
+            }
+            case 3 -> {
+                System.out.print("CPF do Titular: ");
+                String cpf = scanner.nextLine();
+                System.out.print("Número da Conta (ex: 3001-9): ");
+                String num = scanner.nextLine();
+                ContaInvestimento ci = contaService.criarContaInvestimento(cpf, num);
+                exibirSucesso("Conta Investimento N° " + ci.getNumero() + " criada com sucesso!");
+            }
+            case 4 -> {
+                System.out.print("Número da Conta: ");
+                String num = scanner.nextLine();
+                System.out.print("Chave PIX (CPF, E-mail, Telefone ou Aleatória): ");
+                String chave = scanner.nextLine();
+                contaService.cadastrarChavePix(num, chave);
+                exibirSucesso("Chave PIX '" + chave + "' vinculada à conta " + num + " com sucesso!");
+            }
+            case 5 -> {
+                System.out.print("CPF do Titular: ");
+                String cpf = scanner.nextLine();
+                List<Conta> contas = contaService.listarContasPorCliente(cpf);
+                if (contas.isEmpty()) {
+                    System.out.println("Nenhuma conta encontrada para o CPF informado.");
+                } else {
+                    System.out.println("\nCONTAS DO CLIENTE:");
+                    contas.forEach(c -> System.out.println(" • " + c));
                 }
-                case 2 -> new ContaPoupanca(numero, cliente);
-                case 3 -> {
-                    System.out.println("\nTipo de investimento:");
-                    System.out.println("1. Renda Fixa");
-                    System.out.println("2. Renda Variável");
-                    System.out.println("3. Tesouro Direto");
-                    System.out.print("Escolha o tipo de investimento: ");
-                    int tipoInv = scanner.nextInt();
-                    TipoInvestimento tipoInvestimento = switch (tipoInv) {
-                        case 1 -> TipoInvestimento.RENDA_FIXA;
-                        case 2 -> TipoInvestimento.RENDA_VARIAVEL;
-                        case 3 -> TipoInvestimento.TESOURO_DIRETO;
-                        default -> throw new IllegalArgumentException("Tipo de investimento inválido");
-                    };
-                    yield new ContaInvestimento(numero, cliente, tipoInvestimento);
-                }
-                default -> throw new IllegalArgumentException("Tipo de conta inválido");
-            };
-
-            contaRepository.salvar(conta);
-            System.out.println("Conta criada com sucesso!");
-            scanner.nextLine(); // Limpar o buffer após operações com nextInt/nextBigDecimal
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erro ao criar conta: " + e.getMessage());
-            scanner.nextLine(); // Limpar o buffer em caso de erro
+            }
+            case 6 -> {
+                List<Conta> todas = contaService.listarTodasContas();
+                System.out.println("\nTODAS AS CONTAS CADASTRADAS:");
+                todas.forEach(c -> System.out.println(" • " + c));
+            }
+            default -> System.out.println("Opção inválida.");
         }
+        pausar();
     }
 
     private void realizarDeposito() {
-        System.out.println("\n=== DEPÓSITO ===");
-        System.out.print("Número da conta: ");
-        String numero = scanner.nextLine();
+        System.out.println(BOLD + "\n--- DEPÓSITO BANCÁRIO ---" + RESET);
+        System.out.print("Número da Conta: ");
+        String num = scanner.nextLine();
+        System.out.print("Valor a depositar (R$): ");
+        BigDecimal valor = lerBigDecimal();
 
-        try {
-            Conta conta = contaRepository.buscarPorNumero(numero)
-                    .orElseThrow(() -> new IllegalArgumentException("Conta não encontrada"));
-
-            System.out.print("Valor do depósito: ");
-            BigDecimal valor = scanner.nextBigDecimal();
-            scanner.nextLine(); // Limpar o buffer
-
-            conta.depositar(valor);
-            contaRepository.atualizar(conta);
-            System.out.println("Depósito realizado com sucesso!");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erro ao realizar depósito: " + e.getMessage());
-            scanner.nextLine(); // Limpar o buffer
-        }
+        contaService.depositar(num, valor);
+        exibirSucesso("Depósito de R$ " + valor + " realizado com sucesso na conta " + num);
+        pausar();
     }
 
     private void realizarSaque() {
-        System.out.println("\n=== SAQUE ===");
-        System.out.print("Número da conta: ");
-        String numero = scanner.nextLine();
+        System.out.println(BOLD + "\n--- SAQUE BANCÁRIO ---" + RESET);
+        System.out.print("Número da Conta: ");
+        String num = scanner.nextLine();
+        System.out.print("Valor a sacar (R$): ");
+        BigDecimal valor = lerBigDecimal();
 
-        try {
-            Conta conta = contaRepository.buscarPorNumero(numero)
-                    .orElseThrow(() -> new IllegalArgumentException("Conta não encontrada"));
-
-            System.out.print("Valor do saque: ");
-            BigDecimal valor = scanner.nextBigDecimal();
-            scanner.nextLine(); // Limpar o buffer
-
-            conta.sacar(valor);
-            contaRepository.atualizar(conta);
-            System.out.println("Saque realizado com sucesso!");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erro ao realizar saque: " + e.getMessage());
-            scanner.nextLine(); // Limpar o buffer
-        }
+        contaService.sacar(num, valor);
+        exibirSucesso("Saque de R$ " + valor + " realizado com sucesso da conta " + num);
+        pausar();
     }
 
     private void realizarPix() {
-        System.out.println("\n=== TRANSFERÊNCIA PIX ===");
-        System.out.print("Número da conta de origem: ");
-        String numeroOrigem = scanner.nextLine();
-        System.out.print("Número da conta de destino: ");
-        String numeroDestino = scanner.nextLine();
+        System.out.println(BOLD + "\n--- TRANSFERÊNCIA PIX ---" + RESET);
+        System.out.print("Origem (N° Conta ou Chave PIX): ");
+        String origem = scanner.nextLine();
+        System.out.print("Destino (N° Conta ou Chave PIX): ");
+        String destino = scanner.nextLine();
+        System.out.print("Valor da Transferência (R$): ");
+        BigDecimal valor = lerBigDecimal();
 
-        try {
-            Conta origem = contaRepository.buscarPorNumero(numeroOrigem)
-                    .orElseThrow(() -> new IllegalArgumentException("Conta de origem não encontrada"));
-            Conta destino = contaRepository.buscarPorNumero(numeroDestino)
-                    .orElseThrow(() -> new IllegalArgumentException("Conta de destino não encontrada"));
-
-            System.out.print("Valor da transferência: ");
-            BigDecimal valor = scanner.nextBigDecimal();
-            scanner.nextLine(); // Limpar o buffer
-
-            origem.transferirPix(destino, valor);
-            contaRepository.atualizar(origem);
-            contaRepository.atualizar(destino);
-            System.out.println("Transferência PIX realizada com sucesso!");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erro ao realizar transferência: " + e.getMessage());
-            scanner.nextLine(); // Limpar o buffer
-        }
+        contaService.transferirPix(origem, destino, valor);
+        exibirSucesso("Transferência PIX de R$ " + valor + " concluída com sucesso!");
+        pausar();
     }
 
-    private void consultarSaldo() {
-        System.out.println("\n=== CONSULTA DE SALDO ===");
-        System.out.print("Número da conta: ");
-        String numero = scanner.nextLine();
+    private void gerenciarInvestimentos() {
+        System.out.println(BOLD + "\n--- MÓDULO DE INVESTIMENTOS ---" + RESET);
+        System.out.println("1. Aplicar em um Ativo Financeiro");
+        System.out.println("2. Resgatar Investimento");
+        System.out.println("3. Ver Carteira de Investimentos");
+        System.out.print("Escolha uma opção: ");
+        int op = lerOpcaoInt();
 
-        try {
-            Conta conta = contaRepository.buscarPorNumero(numero)
-                    .orElseThrow(() -> new IllegalArgumentException("Conta não encontrada"));
+        switch (op) {
+            case 1 -> {
+                System.out.print("Número da Conta de Investimento: ");
+                String num = scanner.nextLine();
 
-            System.out.printf("Saldo atual: R$ %.2f%n", conta.getSaldo());
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erro ao consultar saldo: " + e.getMessage());
+                System.out.println("\nOPÇÕES DE INVESTIMENTO:");
+                TipoInvestimento[] tipos = TipoInvestimento.values();
+                for (int i = 0; i < tipos.length; i++) {
+                    TipoInvestimento t = tipos[i];
+                    System.out.printf(" %d. %-30s | Taxa Anual: %5.2f%% | Risco: %s%n",
+                            (i + 1), t.getNomeExibicao(), t.getTaxaRendimentoAnual().doubleValue() * 100, t.getNivelRisco());
+                }
+                System.out.print("Escolha o número do ativo: ");
+                int idx = lerOpcaoInt() - 1;
+                if (idx < 0 || idx >= tipos.length) {
+                    exibirErro("Opção de investimento inválida.");
+                    pausar();
+                    return;
+                }
+
+                System.out.print("Valor a aplicar (R$): ");
+                BigDecimal valor = lerBigDecimal();
+
+                Investimento inv = investimentoService.aplicar(num, tipos[idx], valor);
+                exibirSucesso("Aplicação realizada! ID do ativo: " + inv.getId());
+            }
+            case 2 -> {
+                System.out.print("Número da Conta de Investimento: ");
+                String num = scanner.nextLine();
+                System.out.print("ID do Ativo/Investimento: ");
+                String idInv = scanner.nextLine();
+                System.out.print("Valor a resgatar (R$): ");
+                BigDecimal valor = lerBigDecimal();
+
+                BigDecimal resgatado = investimentoService.resgatar(num, idInv, valor);
+                exibirSucesso("Resgate de R$ " + resgatado + " efetuado e creditado no saldo da conta.");
+            }
+            case 3 -> {
+                System.out.print("Número da Conta de Investimento: ");
+                String num = scanner.nextLine();
+                List<Investimento> carteira = investimentoService.listarCarteira(num);
+                if (carteira.isEmpty()) {
+                    System.out.println("Nenhum investimento ativo nesta conta.");
+                } else {
+                    System.out.println("\nCARTEIRA DE ATIVOS DA CONTA " + num + ":");
+                    carteira.forEach(inv -> System.out.println(" • " + inv));
+                }
+            }
+            default -> System.out.println("Opção inválida.");
         }
+        pausar();
     }
 
     private void consultarExtrato() {
-        limparTela();
-        System.out.println("╔════════════════════════════╗");
-        System.out.println("║         EXTRATO           ║");
-        System.out.println("╚════════════════════════════╝");
-        System.out.print("\nNúmero da conta: ");
-        String numero = scanner.nextLine();
+        System.out.println(BOLD + "\n--- CONSULTA DE EXTRATO ---" + RESET);
+        System.out.print("Digite o Número da Conta: ");
+        String num = scanner.nextLine();
 
+        Conta conta = contaService.buscarContaOuFalhar(num);
+        String extrato = extratoService.gerarExtratoFormatado(conta);
+        System.out.println("\n" + extrato);
+        pausar();
+    }
+
+    private void simularRendimentoMensal() {
+        System.out.println(BOLD + "\n--- SIMULAÇÃO DE RENDIMENTOS MENSAIS GLOBAIS ---" + RESET);
+        System.out.println("Esta operação processará o rendimento mensal de todas as Contas Poupança e de Investimento do banco.");
+        System.out.print("Deseja executar a simulação? (S/N): ");
+        String resp = scanner.nextLine();
+
+        if (resp.equalsIgnoreCase("S")) {
+            BigDecimal totalRendimentos = contaService.aplicarRendimentosGlobais();
+            exibirSucesso(String.format("Simulação concluída! Total de rendimentos creditados aos clientes: R$ %,.2f", totalRendimentos));
+        } else {
+            System.out.println("Operação cancelada.");
+        }
+        pausar();
+    }
+
+    private void carregarDadosDemonstracao() {
         try {
-            Conta conta = contaRepository.buscarPorNumero(numero)
-                    .orElseThrow(() -> new IllegalArgumentException("Conta não encontrada"));
+            // Seed 2 demo clients with valid Brazilian CPFs
+            String cpf1 = "52998224725";
+            String cpf2 = "12345678909";
 
-            List<Transacao> transacoes = conta.getHistorico();
-            if (transacoes.isEmpty()) {
-                System.out.println("\nNão há transações registradas");
-                pausar();
-                return;
-            }
+            clienteService.cadastrarCliente(cpf1, "Felipe da Silva Spinola", "felipe@banco.com", "(11) 98888-7777");
+            clienteService.cadastrarCliente(cpf2, "Maria Eduarda Santos", "maria@banco.com", "(11) 97777-6666");
 
-            System.out.println("\nTitular: " + conta.getTitular().getNome());
-            System.out.println("CPF: " + conta.getTitular().getCpf());
-            System.out.println("Tipo de Conta: " + conta.getClass().getSimpleName());
-            System.out.println("\nSaldo Atual: R$ " + conta.getSaldo());
-            
-            System.out.println("\n══════════════ HISTÓRICO DE TRANSAÇÕES ══════════════");
-            System.out.printf("%-19s | %-15s | %-12s | %s%n", 
-                            "Data/Hora", "Tipo", "Valor (R$)", "Detalhes");
-            System.out.println("═══════════════════════════════════════════════════════");
+            // Seed accounts for Client 1
+            ContaCorrente cc1 = contaService.criarContaCorrente(cpf1, "1001-9", new BigDecimal("1000.00"));
+            contaService.depositar(cc1.getNumero(), new BigDecimal("5000.00"));
+            contaService.cadastrarChavePix(cc1.getNumero(), "felipe@banco.com");
 
-            for (Transacao t : transacoes) {
-                String detalhes = "";
-                if (t.getContaDestino() != null) {
-                    detalhes = "Conta: " + t.getContaDestino();
-                }
+            ContaInvestimento ci1 = contaService.criarContaInvestimento(cpf1, "3001-9");
+            contaService.depositar(ci1.getNumero(), new BigDecimal("10000.00"));
+            investimentoService.aplicar(ci1.getNumero(), TipoInvestimento.CDB_FACIL, new BigDecimal("3000.00"));
+            investimentoService.aplicar(ci1.getNumero(), TipoInvestimento.TESOURO_SELIC, new BigDecimal("4000.00"));
 
-                System.out.printf("%tF %<tR | %-15s | %12.2f | %s%n",
-                        t.getData(),
-                        t.getTipo(),
-                        t.getValor(),
-                        detalhes);
-            }
-            System.out.println("═══════════════════════════════════════════════════════");
+            // Seed account for Client 2
+            ContaPoupanca cp2 = contaService.criarContaPoupanca(cpf2, "2001-9");
+            contaService.depositar(cp2.getNumero(), new BigDecimal("2500.00"));
+            contaService.cadastrarChavePix(cp2.getNumero(), "12345678909");
 
-            // Adiciona resumo das transações
-            BigDecimal totalCreditos = transacoes.stream()
-                .filter(t -> t.getTipo() == TipoTransacao.DEPOSITO || 
-                           t.getTipo() == TipoTransacao.PIX_RECEBIDO ||
-                           t.getTipo() == TipoTransacao.RENDIMENTO)
-                .map(Transacao::getValor)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            BigDecimal totalDebitos = transacoes.stream()
-                .filter(t -> t.getTipo() == TipoTransacao.SAQUE || 
-                           t.getTipo() == TipoTransacao.PIX_ENVIADO)
-                .map(Transacao::getValor)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            System.out.println("\nRESUMO:");
-            System.out.printf("Total de Créditos:  R$ %,10.2f%n", totalCreditos);
-            System.out.printf("Total de Débitos:   R$ %,10.2f%n", totalDebitos);
-            
-            pausar();
-        } catch (IllegalArgumentException e) {
-            System.out.println("\nErro ao consultar extrato: " + e.getMessage());
-            pausar();
+        } catch (Exception e) {
+            // Demo data already loaded or ignore
         }
     }
 
-    private void realizarInvestimento() {
-        System.out.println("\n=== INVESTIMENTO ===");
-        System.out.print("Número da conta: ");
-        String numero = scanner.nextLine();
-
+    private int lerOpcaoInt() {
         try {
-            Conta conta = contaRepository.buscarPorNumero(numero)
-                    .orElseThrow(() -> new IllegalArgumentException("Conta não encontrada"));
-
-            if (!(conta instanceof ContaInvestimento)) {
-                throw new IllegalArgumentException("Esta conta não é uma conta de investimento");
-            }
-
-            ContaInvestimento contaInv = (ContaInvestimento) conta;
-
-            System.out.println("\n1. Realizar Investimento");
-            System.out.println("2. Resgatar Investimento");
-            System.out.print("Escolha uma opção: ");
-            int opcao = scanner.nextInt();
-
-            System.out.print("Valor: ");
-            BigDecimal valor = scanner.nextBigDecimal();
-            scanner.nextLine(); // Limpar o buffer
-
-            switch (opcao) {
-                case 1 -> {
-                    contaInv.investir(valor);
-                    System.out.println("Investimento realizado com sucesso!");
-                }
-                case 2 -> {
-                    contaInv.resgatarInvestimento(valor);
-                    System.out.println("Resgate realizado com sucesso!");
-                }
-                default -> throw new IllegalArgumentException("Opção inválida");
-            }
-
-            contaRepository.atualizar(contaInv);
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erro na operação de investimento: " + e.getMessage());
-            scanner.nextLine(); // Limpar o buffer
+            String input = scanner.nextLine().trim();
+            return Integer.parseInt(input);
+        } catch (Exception e) {
+            return -1;
         }
+    }
+
+    private BigDecimal lerBigDecimal() {
+        while (true) {
+            try {
+                String input = scanner.nextLine().trim().replace(",", ".");
+                BigDecimal val = new BigDecimal(input);
+                if (val.compareTo(BigDecimal.ZERO) <= 0) {
+                    System.out.print(RED + "O valor deve ser positivo. Digite novamente: " + RESET);
+                    continue;
+                }
+                return val;
+            } catch (Exception e) {
+                System.out.print(RED + "Valor numérico inválido. Digite novamente (ex: 150.50): " + RESET);
+            }
+        }
+    }
+
+    private void pausar() {
+        System.out.println(YELLOW + "\nPressione ENTER para continuar..." + RESET);
+        scanner.nextLine();
+    }
+
+    private void exibirSucesso(String msg) {
+        System.out.println(GREEN + "\n[SUCESSO] " + msg + RESET);
+    }
+
+    private void exibirErro(String msg) {
+        System.out.println(RED + "\n[ERRO] " + msg + RESET);
     }
 }
